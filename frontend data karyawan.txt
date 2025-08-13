@@ -1,0 +1,257 @@
+<style>
+  .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .page-header h2 { margin: 0; }
+  .actions { display: flex; gap: 10px; }
+  .btn { padding: 8px 15px; border: 1px solid #ccc; border-radius: 5px; background-color: white; cursor: pointer; font-weight: bold; }
+  .btn-primary { background-color: #dc3545; color: white; border-color: #dc3545; }
+  .container-card { background-color: #ffffff; padding: 25px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+  .table-responsive { overflow-x: auto; }
+  #karyawan-table { width: 100%; border-collapse: collapse; }
+  #karyawan-table th, #karyawan-table td { border: 1px solid #ddd; padding: 12px; text-align: left; font-size: 14px; white-space: nowrap; }
+  #karyawan-table th { background-color: #f8f9fa; }
+  
+  /* Gaya untuk Modal */
+  .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); }
+  .modal-content { background-color: #fefefe; margin: 5% auto; padding: 25px; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #dee2e6; padding-bottom: 15px; margin-bottom: 25px; }
+  .close-button { color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer; }
+  
+  /* Gaya untuk form di dalam modal */
+  .form-grid-karyawan { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .form-group { display: flex; flex-direction: column; }
+  .form-group label { margin-bottom: 8px; font-weight: 700; font-size: 14px; color: #495057; }
+  .form-group input, .form-group select { width: 100%; padding: 10px; border-radius: 5px; border: 1px solid #ccc; font-family: inherit; font-size: 15px; }
+  .btn-submit { background-color: #198754; color: white; border: none; padding: 12px 20px; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: 700; margin-top: 20px; }
+  
+  /* Gaya untuk tombol aksi di tabel */
+  .action-btn { background: none; border: none; cursor: pointer; font-size: 16px; margin: 0 5px; }
+  .action-btn.edit { color: #0d6efd; }
+  .action-btn.delete { color: #dc3545; }
+</style>
+
+<div class="page-header">
+  <h2>Karyawan</h2>
+  <div class="actions">
+    <button class="btn btn-primary" id="addEmployeeBtn"><i class="fas fa-plus"></i> Tambah Karyawan</button>
+    <button class="btn" id="printBtn"><i class="fas fa-print"></i> Print</button>
+  </div>
+</div>
+
+<!-- Tabel Data Karyawan -->
+<div class="container-card">
+  <div id="table-loading"><i class="fas fa-spinner fa-spin"></i> Memuat data karyawan...</div>
+  <div class="table-responsive">
+    <table id="karyawan-table" style="display:none;">
+      <thead></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal untuk Tambah/Edit Karyawan -->
+<div id="employeeModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="modalTitle">Tambah Karyawan Baru</h3>
+      <span class="close-button">&times;</span>
+    </div>
+    <form id="employeeForm">
+      <input type="hidden" id="employeeNip">
+      <div class="form-grid-karyawan">
+        <div class="form-group"><label for="nama">Nama Lengkap</label><input type="text" id="nama" required></div>
+        <div class="form-group"><label for="email">Email</label><input type="email" id="email" required></div>
+        <div class="form-group"><label for="posisi">Posisi</label><select id="posisi" required><option value="">Memuat...</option></select></div>
+        <div class="form-group"><label for="divisi">Divisi</label><select id="divisi" required><option value="">Memuat...</option></select></div>
+        <div class="form-group"><label for="cabang">Cabang</label><select id="cabang" required><option value="">Memuat...</option></select></div>
+        <div class="form-group"><label for="tglLahir">Tanggal Lahir</label><input type="date" id="tglLahir" required></div>
+        <div class="form-group"><label for="tglMasuk">Tanggal Masuk</label><input type="date" id="tglMasuk" required></div>
+        <div class="form-group"><label for="agama">Agama</label><select id="agama" required><option value="">Pilih...</option><option>Islam</option><option>Kristen Protestan</option><option>Katolik</option><option>Hindu</option><option>Buddha</option><option>Khonghucu</option></select></div>
+        <div class="form-group"><label for="statusPegawai">Status Pegawai</label><select id="statusPegawai" required><option value="">Pilih...</option><option>Tetap</option><option>Kontrak</option><option>Magang</option></select></div>
+        <div class="form-group"><label for="tglAkhirKontrak">Tgl Akhir Kontrak</label><input type="date" id="tglAkhirKontrak"></div>
+        <div class="form-group"><label for="gajiPokok">Gaji Pokok</label><input type="number" id="gajiPokok" required></div>
+      </div>
+      <button type="submit" id="formSubmitBtn" class="btn-submit">Simpan Data Karyawan</button>
+      <div id="form-notification" style="margin-top: 15px; font-weight: bold;"></div>
+    </form>
+  </div>
+</div>
+
+<script>
+  window.addEventListener('load', function() {
+
+    function setupModal() {
+      const modal = document.getElementById('employeeModal');
+      const addBtn = document.getElementById('addEmployeeBtn');
+      const closeBtn = document.querySelector('.close-button');
+      addBtn.onclick = function() {
+        document.getElementById('employeeForm').reset();
+        document.getElementById('modalTitle').innerText = 'Tambah Karyawan Baru';
+        document.getElementById('formSubmitBtn').innerText = 'Simpan Data Karyawan';
+        document.getElementById('employeeNip').value = '';
+        modal.style.display = "block";
+      }
+      closeBtn.onclick = function() { modal.style.display = "none"; }
+      window.onclick = function(event) { if (event.target == modal) { modal.style.display = "none"; } }
+    }
+
+    function loadEmployeeTable() {
+      google.script.run
+        .withSuccessHandler(function(data) {
+          const table = document.getElementById('karyawan-table');
+          const thead = table.querySelector('thead');
+          const tbody = table.querySelector('tbody');
+          thead.innerHTML = ''; tbody.innerHTML = '';
+          
+          if (data.headers[0] === 'Error') {
+              document.getElementById('table-loading').innerHTML = `<span style="color:red;">${data.rows[0].Error}</span>`;
+              return;
+          }
+
+          let headerRow = '<tr>';
+          data.headers.forEach(h => headerRow += `<th>${h}</th>`);
+          headerRow += '<th>Aksi</th></tr>';
+          thead.innerHTML = headerRow;
+          
+          data.rows.forEach(r => {
+            let tableRow = '<tr>';
+            data.headers.forEach(header => {
+              let cell = r[header];
+              tableRow += `<td>${cell instanceof Date ? cell.toLocaleDateString('id-ID') : cell}</td>`;
+            });
+            tableRow += `<td>
+              <button class="action-btn edit" data-nip="${r.NIP}" title="Edit"><i class="fas fa-edit"></i></button>
+              <button class="action-btn delete" data-nip="${r.NIP}" title="Hapus"><i class="fas fa-trash"></i></button>
+            </td>`;
+            tableRow += '</tr>';
+            tbody.innerHTML += tableRow;
+          });
+          document.getElementById('table-loading').style.display = 'none';
+          table.style.display = 'table';
+          addTableActionListeners();
+        })
+        .withFailureHandler(function(error) {
+          console.error("Gagal memuat data karyawan:", error);
+          document.getElementById('table-loading').innerHTML = `<span style="color:red;">Gagal memuat data. Error: ${error.message}.</span>`;
+        })
+        .getEmployeeData();
+    }
+
+    function addTableActionListeners() {
+      document.querySelectorAll('.action-btn.edit').forEach(button => {
+        button.addEventListener('click', function() {
+          handleEditEmployee(this.dataset.nip);
+        });
+      });
+    }
+
+    function handleEditEmployee(nip) {
+      google.script.run.withSuccessHandler(function(emp) {
+        if (emp) {
+          document.getElementById('modalTitle').innerText = 'Edit Data Karyawan';
+          document.getElementById('formSubmitBtn').innerText = 'Update Data';
+          document.getElementById('employeeNip').value = emp.NIP;
+          document.getElementById('nama').value = emp.Nama;
+          document.getElementById('email').value = emp.Email;
+          document.getElementById('posisi').value = emp.Posisi;
+          document.getElementById('divisi').value = emp.Divisi;
+          document.getElementById('cabang').value = emp.Cabang;
+          document.getElementById('tglLahir').value = emp['Tanggal Lahir'] ? new Date(emp['Tanggal Lahir']).toISOString().split('T')[0] : '';
+          document.getElementById('tglMasuk').value = emp['Tanggal Masuk'] ? new Date(emp['Tanggal Masuk']).toISOString().split('T')[0] : '';
+          document.getElementById('agama').value = emp.Agama;
+          document.getElementById('statusPegawai').value = emp['Status Pegawai'];
+          document.getElementById('tglAkhirKontrak').value = emp['Tanggal Akhir Kontrak'] ? new Date(emp['Tanggal Akhir Kontrak']).toISOString().split('T')[0] : '';
+          document.getElementById('gajiPokok').value = emp['Gaji Pokok'];
+          document.getElementById('employeeModal').style.display = 'block';
+        } else { alert('Gagal mengambil data karyawan.'); }
+      }).getEmployeeByNip(nip);
+    }
+    
+    function populateDivisionDropdown() {
+      google.script.run
+        .withSuccessHandler(function(divisionNames){
+          const select = document.getElementById('divisi');
+          select.innerHTML = '<option value="">Pilih Divisi...</option>';
+          if(divisionNames && divisionNames.length > 0) {
+            divisionNames.forEach(name => { select.add(new Option(name, name)); });
+          }
+        })
+        .getDivisionNamesList();
+    }
+    
+    function populateBranchDropdown() {
+      google.script.run
+        .withSuccessHandler(function(branchNames){
+          const select = document.getElementById('cabang');
+          select.innerHTML = '<option value="">Pilih Cabang...</option>';
+          if(branchNames && branchNames.length > 0) {
+            branchNames.forEach(name => { select.add(new Option(name, name)); });
+          }
+        })
+        .getBranchNamesList();
+    }
+
+    function populatePositionDropdown() {
+      google.script.run
+        .withSuccessHandler(function(positionNames){
+          const select = document.getElementById('posisi');
+          select.innerHTML = '<option value="">Pilih Posisi...</option>';
+          if(positionNames && positionNames.length > 0) {
+            positionNames.forEach(name => { select.add(new Option(name, name)); });
+          }
+        })
+        .getPositionNamesList();
+    }
+    
+    function setupFormSubmit() {
+      document.getElementById('employeeForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const notificationEl = document.getElementById('form-notification');
+        const employeeData = {
+          nip: document.getElementById('employeeNip').value,
+          nama: document.getElementById('nama').value,
+          email: document.getElementById('email').value,
+          posisi: document.getElementById('posisi').value,
+          divisi: document.getElementById('divisi').value,
+          cabang: document.getElementById('cabang').value,
+          tglLahir: document.getElementById('tglLahir').value,
+          tglMasuk: document.getElementById('tglMasuk').value,
+          agama: document.getElementById('agama').value,
+          statusPegawai: document.getElementById('statusPegawai').value,
+          tglAkhirKontrak: document.getElementById('tglAkhirKontrak').value,
+          gajiPokok: document.getElementById('gajiPokok').value,
+        };
+        
+        notificationEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...';
+        
+        const isUpdate = employeeData.nip ? true : false;
+        const backendFunction = isUpdate ? 'updateEmployee' : 'addEmployee';
+
+        google.script.run
+          .withSuccessHandler(function(response) {
+            notificationEl.innerText = response.message;
+            if(response.status === 'success') {
+              notificationEl.style.color = '#198754';
+              loadEmployeeTable();
+              if (!isUpdate) { document.getElementById('employeeForm').reset(); }
+              setTimeout(() => { document.getElementById('employeeModal').style.display = 'none'; notificationEl.innerText = ''; }, 1500);
+            } else {
+              notificationEl.style.color = '#dc3545';
+            }
+          })
+          [backendFunction](employeeData);
+      });
+    }
+    
+    function initializePage() {
+      setupModal();
+      loadEmployeeTable();
+      populateDivisionDropdown();
+      populateBranchDropdown();
+      populatePositionDropdown();
+      setupFormSubmit();
+      document.getElementById('printBtn').addEventListener('click', () => window.print());
+    }
+
+    initializePage();
+  });
+</script>
